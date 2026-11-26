@@ -94,7 +94,7 @@ public class MeshTagXML {
   public static final String TRASH_TO_SHAKE_OFF = "trash-to-shake-off";
   public static final String SUBBIT_AT_EXCHANGE = "subbit-at-exchange";
 
-  public static final String GET_SUBBIT_AT_X = "get-subbit-at_x";
-  public static final String GET_SUBBIT_AT_Y = "get-subbit-at_y";
+  public static final String GET_SUBBIT_AT_X = "get-subbit-at-x";
+  public static final String GET_SUBBIT_AT_Y = "get-subbit-at-y";
 
 }

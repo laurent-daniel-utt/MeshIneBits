@@ -172,7 +172,11 @@ public class Bit3D implements Serializable, Cloneable {
 
 
   public List<Vector2> getLiftPointsCB() {
-    return liftPointsCB;
+    return this.liftPointsCB;
+  }
+
+  public List<Vector2> getLiftPointsCBForXML() {
+    return this.liftPointsCB;
   }
 
   public Vector2 getOrientation() {
@@ -308,23 +312,18 @@ public class Bit3D implements Serializable, Cloneable {
 
   public void prepareBitToExport() {
 //        Bit3D bit3D = this;
-       this.computeTwoPointNearTwoPointMostDistantOnBit();
+    this.computeTwoPointNearTwoPointMostDistantOnBit();
     calcAngles();
     if (reverseInCut) {
-     this.inverse();
+      this.inverse();
     }
 
   }
 
   private void inverse() {
     inverseCutPath();
-  /*  Vector<Path2D> paths=new Vector<>(getCutPathsCB());
-    rawCutPaths.clear();
-    for(Path2D cutpath:paths){
-    rawCutPaths.add(inverseAxeXInCutPaths(cutpath));
-   }*/
-    inverseLiftPoint();
     inverseDistantPoints();
+    inverseLiftPoint();
   }
 
   /**
@@ -364,7 +363,7 @@ public class Bit3D implements Serializable, Cloneable {
     this.liftPointsCS.clear();
     for (int i = rawLiftPoints.size() - 1; i >= 0; i--) {
       this.liftPointsCB.add(rawLiftPoints.get(i)
-          .getTransformed(matrixReverseBit));
+              .getTransformed(matrixReverseBit));
       this.liftPointsCS.add(liftPoints.get(i));
     }
   }
@@ -387,7 +386,6 @@ public class Bit3D implements Serializable, Cloneable {
           .collect(Collectors.toList());
 //            System.out.println(list.get(0).toString()+"------"+list.get(1).toString());
       this.listTwoDistantPoints.add(new Vector<>(list));
-
 
     }
   }

@@ -214,9 +214,9 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
 
     for (Bit3D bit3D : listBitLayer) {
       // translating the bits - they are generated at the origin of the world coordinate system;
-      for (int j = 0; j < bit3D.getLiftPointsCB()
+      for (int j = 0; j < bit3D.getLiftPointsCBForXML()
           .size(); j++) {
-        if (bit3D.getLiftPointsCB()
+        if (bit3D.getLiftPointsCBForXML()
             .get(j) != null) {
           double oldX = bit3D.getLiftPointsCS()
               .get(j).x;
@@ -311,6 +311,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     // bit's cut paths and markings.
     prepareBitToExport(bit3D);
 
+
     //sub bit of bit
     writeSubBitElementToBit(elementBit, bit3D);
 
@@ -360,7 +361,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     }
 //        Vector<Vector2> listTwoPoints = bit3D.getListTwoDistantPoints();
     Vector<Vector<Vector2>> listTwoPoints = bit3D.getListTwoDistantPoints();
-    for (int i = 0; i < bit3D.getLiftPointsCB()
+    for (int i = 0; i < bit3D.getLiftPointsCBForXML()
         .size(); i++) {
       //Subit element i
       Element subBit = createElement(MeshTagXML.SUB_BIT);
@@ -387,10 +388,10 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
       Element liftPoint = createElement(MeshTagXML.POSITION_BIT_COORDINATE);
       //LiftPoint's position in Bit coordinate system
       Element xInBit = createElement(MeshTagXML.COORDINATE_X,
-          Double.toString(bit3D.getLiftPointsCB()
+          Double.toString(bit3D.getLiftPointsCBForXML()
               .get(i).x));
       Element yInBit = createElement(MeshTagXML.COORDINATE_Y,
-          Double.toString(bit3D.getLiftPointsCB()
+          Double.toString(bit3D.getLiftPointsCBForXML()
               .get(i).y));
       liftPoint.appendChild(xInBit);
       liftPoint.appendChild(yInBit);
@@ -449,7 +450,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
   private int getCountSubBitElement(List<Bit3D> allBits) {
     int count = 0;
     for (Bit3D bit : allBits) {
-      count += bit.getLiftPointsCB()
+      count += bit.getLiftPointsCBForXML()
           .size();
     }
     return count;
@@ -631,8 +632,11 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     else if (lastY >= ((CraftConfig.bitWidth/2)-.5)) return createElement(MeshTagXML.PULL_OUT_FROM_CUT_BOTTOM);
     else if (lastY <= -((CraftConfig.bitWidth/2)-.5)) return createElement(MeshTagXML.PULL_OUT_FROM_CUT_TOP);
     else {
-      Logger.error("Pull out from cut error");
+      Logger.error("Pull out from cut error at bit : " + mMesh.getScheduler()
+              .getBitIndex(currentBit));
+
       throw new RuntimeException("Pull out from cut error");
+      //return createElement("ERROR"); //To use to examine resulted XML files only
     }
   }
 
