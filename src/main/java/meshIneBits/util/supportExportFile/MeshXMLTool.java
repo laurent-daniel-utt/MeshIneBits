@@ -347,6 +347,8 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
 
     bit.getBaseBit().setAreas(areas);
     bit.setRawCutPaths(CutPathCalc.instance.calcCutPathFrom(bit.getBaseBit()));
+
+    bit.computeLiftPoints();
   }
 
   /**
@@ -596,10 +598,12 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
       currentFallType.appendChild(writePullOutFromCutElement(currentMoveToCutToTags));
 
       if(!canCutFall(currentMoveToCutToTags)){
-        SubBit2D subbit = currentBit.getSubBits().get(currentBit.getCutPathsCB().indexOf(cutPath));
+        // to use the Bit3D list of lift points, we use the subbit's index from the bit's list of cutpaths
+        // and the implicit that the subbit's cutpaths, lift points and distant points are found at the same index
+        int subbitIndex = currentBit.getCutPathsCB().indexOf(cutPath);
 
-        currentFallType.appendChild(createElement(MeshTagXML.GET_SUBBIT_AT_X, Double.toString(subbit.getLiftPointCB().x)));
-        currentFallType.appendChild(createElement(MeshTagXML.GET_SUBBIT_AT_Y, Double.toString(subbit.getLiftPointCB().y)));
+        currentFallType.appendChild(createElement(MeshTagXML.GET_SUBBIT_AT_X, Double.toString(currentBit.getLiftPointsCBForXML().get(subbitIndex).x)));
+        currentFallType.appendChild(createElement(MeshTagXML.GET_SUBBIT_AT_Y, Double.toString(currentBit.getLiftPointsCBForXML().get(subbitIndex).y)));
 
       }
 

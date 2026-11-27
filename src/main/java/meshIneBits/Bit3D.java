@@ -143,8 +143,10 @@ public class Bit3D implements Serializable, Cloneable {
   /**
    * Calculate the lift point, which is the best position to grip the bit by vacuuming.
    */
-  private void computeLiftPoints() {
+  public void computeLiftPoints() {
 //        System.out.println(TAG+"computeLiftPoint void");
+    liftPointsCB.clear();
+    liftPointsCS.clear();
     for (Area subBit : bit2dToExtrude.getAreasCB()) {
       Vector2 liftPoint = computeLiftPoint(subBit);
       if (liftPoint != null) {
@@ -358,14 +360,15 @@ public class Bit3D implements Serializable, Cloneable {
     AffineTransform matrixReverseBit = new AffineTransform();
     matrixReverseBit.rotate(Math.PI);
     Vector<Vector2> rawLiftPoints = new Vector<>(this.liftPointsCB);
+    System.out.println("Old lift point CB = " + this.liftPointsCB);
     this.liftPointsCB.clear();
     Vector<Vector2> liftPoints = new Vector<>(this.liftPointsCS);
     this.liftPointsCS.clear();
     for (int i = rawLiftPoints.size() - 1; i >= 0; i--) {
-      this.liftPointsCB.add(rawLiftPoints.get(i)
-              .getTransformed(matrixReverseBit));
+      this.liftPointsCB.add(rawLiftPoints.get(i).getTransformed(matrixReverseBit));
       this.liftPointsCS.add(liftPoints.get(i));
     }
+    System.out.println("New lift point CB = " + this.liftPointsCB);
   }
 
 
