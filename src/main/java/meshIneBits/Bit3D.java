@@ -360,7 +360,6 @@ public class Bit3D implements Serializable, Cloneable {
     AffineTransform matrixReverseBit = new AffineTransform();
     matrixReverseBit.rotate(Math.PI);
     Vector<Vector2> rawLiftPoints = new Vector<>(this.liftPointsCB);
-    System.out.println("Old lift point CB = " + this.liftPointsCB);
     this.liftPointsCB.clear();
     Vector<Vector2> liftPoints = new Vector<>(this.liftPointsCS);
     this.liftPointsCS.clear();
@@ -368,7 +367,6 @@ public class Bit3D implements Serializable, Cloneable {
       this.liftPointsCB.add(rawLiftPoints.get(i).getTransformed(matrixReverseBit));
       this.liftPointsCS.add(liftPoints.get(i));
     }
-    System.out.println("New lift point CB = " + this.liftPointsCB);
   }
 
 

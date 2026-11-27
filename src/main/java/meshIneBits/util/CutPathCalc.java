@@ -33,6 +33,8 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
+import java.util.ConcurrentModificationException;
+import java.util.Iterator;
 import java.util.Vector;
 import meshIneBits.Bit2D;
 import meshIneBits.config.CraftConfig;
@@ -40,6 +42,7 @@ import meshIneBits.config.CraftConfig;
 public class CutPathCalc {
 
   public static final CutPathCalc instance = new CutPathCalc();
+
   public Vector<Path2D> calcCutPathFrom(Bit2D bit2D) {
     Vector<Path2D> cutPaths = new Vector<>();
     Vector<Vector<Segment2D>> polygons = AreaTool.getSegmentsFrom(bit2D.getAreaCB());
@@ -54,14 +57,21 @@ public class CutPathCalc {
     Segment2D sideRight   = new Segment2D(cornerUpRight, cornerDownRight);
     Segment2D sideLeft    = new Segment2D(cornerUpLeft, cornerDownLeft);
 
+    //will make sure that the cutpath of the shape will start by a point located on the full bit's edge to get an accessible path.
+    polygons = startCutpathsWithAccessiblePoint(polygons);
+
     // Check cut path
     // If and edge lives on sides of the bit
     // We remove it
-    polygons.forEach(polygon -> polygon.removeIf(
+    polygons.forEach(polygon -> {
+          //polygon.forEach(System.out::println);
+          polygon.removeIf(
         edge -> sideBottom.contains(edge)
             || sideLeft.contains(edge)
             || sideRight.contains(edge)
-            || sideTop.contains(edge)));
+            || sideTop.contains(edge));
+    });
+    //polygons.forEach(polygon -> polygon.forEach(System.out::println););
 
     // After filter out the edges on sides
     // We form cut paths from these polygons
@@ -98,6 +108,7 @@ public class CutPathCalc {
    * @param cutPaths {@link Vector list} of cut paths
    */
   public void sortCutPath(Vector<Path2D> cutPaths) {
+    //printCutPath(cutPaths);
     cutPaths.sort((path1, path2) -> {
       Path2D path1Clone = (Path2D) path1.clone();
       Point2D currentPoint1Start = path1Clone.getCurrentPoint();
@@ -122,6 +133,7 @@ public class CutPathCalc {
       }
 
     });
+    //printCutPath(cutPaths);
   }
 
   public Path2D organizeOrderCutInPath2D(Path2D path2D) {
@@ -209,6 +221,85 @@ public class CutPathCalc {
     Path2D result = (Path2D) path2D.clone();
     result.transform(affineTransform);
     return organizeOrderCutInPath2D(result);
+  }
+
+  private void printCutPath(Vector<Path2D> cutPaths){
+    Iterator<Path2D> it = cutPaths.iterator();
+    System.out.println("Cutpaths : ");
+    while(it.hasNext()){
+      for (PathIterator pi = it.next().getPathIterator(null); !pi.isDone(); pi.next()) {
+        double[] coords = new double[2];
+        pi.currentSegment(coords);
+        System.out.println("[" + coords[0] + ", " + coords[1] + "]");
+      }
+    }
+  }
+
+  /**
+   * In order to have a coherent cutpath for each shapes, the first point of the first segment
+   * must be accessible. That is to say that the first point must be on the edge of the uncut bit.
+   *
+   * @param polygons
+   * @return
+   */
+  private Vector<Vector<Segment2D>> startCutpathsWithAccessiblePoint(Vector<Vector<Segment2D>> polygons){
+
+
+
+    Vector<Vector<Segment2D>> accessibleCutpathsPolygons = new Vector<Vector<Segment2D>>();
+
+    Iterator<Vector<Segment2D>> it = polygons.iterator();
+    Vector<Segment2D> currentCutpath = new Vector<Segment2D>();
+    Iterator<Segment2D> itSeg;
+    Segment2D currentSegment;
+    int indexOfFirstSegment = -1;
+
+    while(it.hasNext()){
+      currentCutpath = it.next();
+      itSeg = currentCutpath.iterator();
+
+      //System.out.println(currentCutpath);
+      //Gets the segment which should be the first
+      while (itSeg.hasNext()){
+        currentSegment = itSeg.next();
+        if(currentSegment.start.x >= (CraftConfig.lengthFull/2) - 0.05 ||
+                currentSegment.start.x <= (-CraftConfig.lengthFull/2) + 0.05 ||
+                currentSegment.start.y >= (CraftConfig.bitWidth/2) - 0.05 ||
+                currentSegment.start.y <= (-CraftConfig.bitWidth/2) + 0.05){
+          indexOfFirstSegment = currentCutpath.indexOf(currentSegment);
+          //System.out.println("Index of first segment = " + indexOfFirstSegment);
+          break;
+        }
+      }
+      if(indexOfFirstSegment == -1){
+        Logger.warning("No accessible point in this shape, removing the shape");
+        //Eliminates the inaccessible shapes (very rare case)
+        return new Vector<Vector<Segment2D>>();
+      }
+      //Shifts the list of segments to have the accessible segment in the first position
+
+      accessibleCutpathsPolygons.add(shifted(currentCutpath, -indexOfFirstSegment));
+      //System.out.println(accessibleCutpathsPolygons.getLast());
+      indexOfFirstSegment = -1;
+    }
+
+    return accessibleCutpathsPolygons;
+  }
+
+  // Source - https://stackoverflow.com/a/37065789
+  // Posted by Andreas
+  // Retrieved 2026-11-27, License - CC BY-SA 3.0
+
+  public static <E> Vector<E> shifted(Vector<E> input, int amount) {
+    if (input.isEmpty())
+      return new Vector<>();
+    int shift = (amount % input.size() + input.size()) % input.size();
+    if (shift == 0)
+      return new Vector<>(input);
+    Vector<E> v = new Vector<>(input.size());
+    v.addAll(input.subList(input.size() - shift, input.size()));
+    v.addAll(input.subList(0, input.size() - shift));
+    return v;
   }
 
 }
