@@ -47,10 +47,19 @@ public class CutPathCalc {
     Vector<Path2D> cutPaths = new Vector<>();
     Vector<Vector<Segment2D>> polygons = AreaTool.getSegmentsFrom(bit2D.getAreaCB());
     // Define 4 corners
+    /* Previous way to set the corners, don't allow for proper removal of the natural bit's edges from the cut path
     Vector2 cornerUpRight   = new Vector2(CraftConfig.lengthFull / 2.0, -CraftConfig.bitWidth / 2.0);
     Vector2 cornerDownRight = new Vector2(cornerUpRight.x, cornerUpRight.y + bit2D.getWidth());
     Vector2 cornerUpLeft    = new Vector2(cornerUpRight.x - bit2D.getLength(), cornerUpRight.y);
     Vector2 cornerDownLeft  = new Vector2(cornerDownRight.x - bit2D.getLength(), cornerDownRight.y);
+     */
+
+    // The 4 corners are the natural edges of a full bit that we want out of the subbit's cut path
+    Vector2 cornerUpRight   = new Vector2(CraftConfig.lengthFull / 2.0, -CraftConfig.bitWidth / 2.0);
+    Vector2 cornerDownRight = new Vector2(cornerUpRight.x, cornerUpRight.y + CraftConfig.bitWidth);
+    Vector2 cornerUpLeft    = new Vector2(cornerUpRight.x - CraftConfig.lengthFull, cornerUpRight.y);
+    Vector2 cornerDownLeft  = new Vector2(cornerDownRight.x - CraftConfig.lengthFull, cornerDownRight.y);
+
     // Define 4 sides
     Segment2D sideTop     = new Segment2D(cornerUpLeft, cornerUpRight);
     Segment2D sideBottom  = new Segment2D(cornerDownLeft, cornerDownRight);
@@ -64,14 +73,12 @@ public class CutPathCalc {
     // If and edge lives on sides of the bit
     // We remove it
     polygons.forEach(polygon -> {
-          //polygon.forEach(System.out::println);
           polygon.removeIf(
         edge -> sideBottom.contains(edge)
             || sideLeft.contains(edge)
             || sideRight.contains(edge)
             || sideTop.contains(edge));
     });
-    //polygons.forEach(polygon -> polygon.forEach(System.out::println););
 
     // After filter out the edges on sides
     // We form cut paths from these polygons
