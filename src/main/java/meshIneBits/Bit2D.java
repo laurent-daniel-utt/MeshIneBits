@@ -430,7 +430,8 @@ public  void callMinusSetTransfoMatrix(){
     if (!checkSectionHoldingToCut(origin, orientation, newArea)) {
       removeSectionHolding(this, newArea);
       checkFullLength = false;
-    } else if (checkInverseBit(this, newArea)) {
+    }
+    if (checkInverseBit(this, newArea)) {
       inverseInCut = true;
     }
     newArea.transform(inverseTransfoMatrixCB);

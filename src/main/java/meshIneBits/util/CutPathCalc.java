@@ -96,7 +96,7 @@ public class CutPathCalc {
         }
         cutPath2D.lineTo(currentEdge.end.x, currentEdge.end.y);
         if ((currentEdge.end.isOnSegment(sideBottom) || currentEdge.end.isOnSegment(sideTop))
-            && currentEdge.getNext() != null) {
+            && currentEdge != polygon.getLast()) {
           cutPath2D.moveTo(currentEdge.end.x, currentEdge.end.y);
         }
       }
@@ -152,7 +152,6 @@ public class CutPathCalc {
       int type = pi.currentSegment(coord);
       if (type == PathIterator.SEG_MOVETO) {
         if (currentPath.getCurrentPoint() != null) {
-
           currentPath = organizePath(currentPath);
           listCutPaths.add(currentPath);
         }
@@ -170,6 +169,7 @@ public class CutPathCalc {
     sortCutPath(listCutPaths);
     currentPath = new Path2D.Double();
 
+
     for (int i = 0; i < listCutPaths.size(); i++) {
       if (i == 0) {
         currentPath.append(listCutPaths.get(0), false);
@@ -179,14 +179,31 @@ public class CutPathCalc {
       Path2D currentPathClone = (Path2D) listCutPaths.get(i)
           .clone();
       currentPathClone.closePath();
+
+      //Adding the list of cuts to the currentPath list before returning it
       if (pathPrevious.getCurrentPoint()
           .getX() == currentPathClone.getCurrentPoint()
           .getX()
           && pathPrevious.getCurrentPoint()
           .getY() == currentPathClone.getCurrentPoint()
           .getY()) {
-        currentPath.append(listCutPaths.get(i), true);
-      } else {
+
+        // Fetching the currentPathClone.getCurrentPoint()'s type to check if it is a move to or a cut to
+        double[] coordsTemp = new double[2];
+        PathIterator pi2 = currentPathClone.getPathIterator(null);
+        int typeCurrentPathClone = pi2.currentSegment(coordsTemp);
+
+        // If the cutpath we want to add starts with a move to, we want to keep the double presence of the point in the cutpath :
+        // one with the cut to and one with the move to. This is relevant for cases where a cutpath starts at the same point another stopped
+        if ((typeCurrentPathClone == PathIterator.SEG_MOVETO)) {
+          currentPath.append(listCutPaths.get(i), false);
+        }
+        else{
+          System.out.println("Is this useful ?"); //This case might never happen but is kept as a safety
+          currentPath.append(listCutPaths.get(i), true);
+        }
+      }
+      else {
         currentPath.append(listCutPaths.get(i), false);
       }
     }
@@ -230,16 +247,21 @@ public class CutPathCalc {
     return organizeOrderCutInPath2D(result);
   }
 
-  private void printCutPath(Vector<Path2D> cutPaths){
+  private void printCutPaths(Vector<Path2D> cutPaths){
     Iterator<Path2D> it = cutPaths.iterator();
     System.out.println("Cutpaths : ");
     while(it.hasNext()){
-      for (PathIterator pi = it.next().getPathIterator(null); !pi.isDone(); pi.next()) {
-        double[] coords = new double[2];
-        pi.currentSegment(coords);
-        System.out.println("[" + coords[0] + ", " + coords[1] + "]");
-      }
+      printCutPath(it.next());
     }
+  }
+
+  private void printCutPath(Path2D cutPath){
+    System.out.println("Cutpath : ");
+    for (PathIterator pi = cutPath.getPathIterator(null); !pi.isDone(); pi.next()) {
+        double[] coords = new double[2];
+        int type = pi.currentSegment(coords);
+        System.out.println(((type == 1)? "Cut to : " : "Move to : ") + "[" + coords[0] + ", " + coords[1] + "]");
+      }
   }
 
   /**

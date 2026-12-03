@@ -484,6 +484,13 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     for (PathIterator pi = cutPath.getPathIterator(null); !pi.isDone(); pi.next()) {
       double[] coords = new double[2];
       int type = pi.currentSegment(coords);
+
+      if(coords[0] < -((CraftConfig.lengthFull/2) - CraftConfig.sectionHoldingToCut)){
+        Logger.error("Cut going through the gripper at at bit : " + mMesh.getScheduler()
+                .getBitIndex(currentBit) + " - x = " + coords[0]);
+        throw new RuntimeException("Dangerous cut though the gripper");
+      }
+
       Element parentTag;
       Element x = createElement(MeshTagXML.COORDINATE_X, Double.toString(coords[0]));
       Element y = createElement(MeshTagXML.COORDINATE_Y, Double.toString(coords[1]));
