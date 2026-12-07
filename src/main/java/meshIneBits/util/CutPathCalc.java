@@ -29,10 +29,7 @@
 
 package meshIneBits.util;
 
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Path2D;
-import java.awt.geom.PathIterator;
-import java.awt.geom.Point2D;
+import java.awt.geom.*;
 import java.util.ConcurrentModificationException;
 import java.util.Iterator;
 import java.util.Vector;
@@ -247,7 +244,7 @@ public class CutPathCalc {
     return organizeOrderCutInPath2D(result);
   }
 
-  private void printCutPaths(Vector<Path2D> cutPaths){
+  public static void printCutPaths(Vector<Path2D> cutPaths){
     Iterator<Path2D> it = cutPaths.iterator();
     System.out.println("Cutpaths : ");
     while(it.hasNext()){
@@ -255,7 +252,7 @@ public class CutPathCalc {
     }
   }
 
-  private void printCutPath(Path2D cutPath){
+  public static void printCutPath(Path2D cutPath){
     System.out.println("Cutpath : ");
     for (PathIterator pi = cutPath.getPathIterator(null); !pi.isDone(); pi.next()) {
         double[] coords = new double[2];
@@ -263,6 +260,38 @@ public class CutPathCalc {
         System.out.println(((type == 1)? "Cut to : " : "Move to : ") + "[" + coords[0] + ", " + coords[1] + "]");
       }
   }
+
+  /**
+   * Used to check if subbit is valid.
+   * Uses the subbit's area because the subbit's area sometimes doesn't match it's cutpath.
+   * This mismatch is due to the list of area not being ordered correctly with encased areas.
+   *
+   * @param area
+   * @return
+   */
+  public static boolean inaccessibleCutpath(Area area){
+    for (PathIterator pi = area.getPathIterator(null); !pi.isDone(); pi.next()) {
+      double[] coords = new double[2];
+      int type = pi.currentSegment(coords);
+      if (coords[0] >= (CraftConfig.lengthFull/2) - 0.05 ||
+              coords[0] <= (-CraftConfig.lengthFull/2) + 0.05 ||
+              coords[1] >= (CraftConfig.bitWidth/2) - 0.05 ||
+              coords[1] <= (-CraftConfig.bitWidth/2) + 0.05){
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public static void printCutArea(Area area){
+    System.out.println("Area : ");
+    for (PathIterator pi = area.getPathIterator(null); !pi.isDone(); pi.next()) {
+      double[] coords = new double[2];
+      int type = pi.currentSegment(coords);
+      System.out.println(((type == 1)? "Cut to : " : "Move to : ") + "[" + coords[0] + ", " + coords[1] + "]");
+    }
+  }
+
 
   /**
    * In order to have a coherent cutpath for each shapes, the first point of the first segment
@@ -301,9 +330,10 @@ public class CutPathCalc {
         }
       }
       if(indexOfFirstSegment == -1){
-        Logger.warning("No accessible point in this shape, removing the shape");
-        //Eliminates the inaccessible shapes (very rare case)
-        return new Vector<Vector<Segment2D>>();
+        Logger.warning("No accessible point in this shape, shape will be invalid");
+        //The inaccessible subbit will later be detected as an invalid subbit thanks to CutPathCalc.inaccessibleCutpath()
+        accessibleCutpathsPolygons.add(currentCutpath);
+        continue;
       }
       //Shifts the list of segments to have the accessible segment in the first position
 

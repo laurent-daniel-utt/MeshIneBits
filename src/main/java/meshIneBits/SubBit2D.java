@@ -1,6 +1,9 @@
 package meshIneBits;
 
 import meshIneBits.config.CraftConfig;
+import meshIneBits.gui.view2d.MeshController;
+import meshIneBits.gui.view2d.MeshWindow;
+import meshIneBits.util.CutPathCalc;
 import meshIneBits.util.LiftPointCalc;
 import meshIneBits.util.TwoDistantPointsCalc;
 import meshIneBits.util.Vector2;
@@ -11,6 +14,7 @@ import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -237,14 +241,30 @@ public class SubBit2D implements Serializable {
   }
 
     public boolean isValid() {
-        return liftPointCB != null;
+        if(cutPath != null) {
+            if(CutPathCalc.inaccessibleCutpath(areaCB)) {
+                return false;
+            }
+        }
+        return (liftPointCB != null);
     }
+
     public boolean isInValid() {
-        return liftPointCB == null;
+        if(cutPath != null) {
+            if(CutPathCalc.inaccessibleCutpath(areaCB)) {
+                return true;
+            }
+        }
+
+      return liftPointCB == null;
     }
     public boolean isregular(){
-        if(getLiftPointCS()!=null) {return true;}
-        else {return false;}
+      if(cutPath != null) {
+          if(CutPathCalc.inaccessibleCutpath(areaCB)) {
+              return false;
+          }
+      }
+      return (getLiftPointCS()!=null);
     }
 
 
