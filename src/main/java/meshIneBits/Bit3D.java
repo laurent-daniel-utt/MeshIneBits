@@ -156,6 +156,10 @@ public class Bit3D implements Serializable, Cloneable {
       } else {
         irregular = true;
       }
+      // This redundancy is necessary because this is where we detect if a bit contains irregular subbits.
+      if(CutPathCalc.inaccessibleCutpath(subBit) || (SubBit2D.calculateSurfaceArea(subBit) < CraftConfig.minimumSubbitSurfaceArea)){
+        irregular = true;
+      }
     }
   }
 
