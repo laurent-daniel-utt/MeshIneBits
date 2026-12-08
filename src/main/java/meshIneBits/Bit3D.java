@@ -143,8 +143,10 @@ public class Bit3D implements Serializable, Cloneable {
   /**
    * Calculate the lift point, which is the best position to grip the bit by vacuuming.
    */
-  private void computeLiftPoints() {
+  public void computeLiftPoints() {
 //        System.out.println(TAG+"computeLiftPoint void");
+    liftPointsCB.clear();
+    liftPointsCS.clear();
     for (Area subBit : bit2dToExtrude.getAreasCB()) {
       Vector2 liftPoint = computeLiftPoint(subBit);
       if (liftPoint != null) {
@@ -172,7 +174,11 @@ public class Bit3D implements Serializable, Cloneable {
 
 
   public List<Vector2> getLiftPointsCB() {
-    return liftPointsCB;
+    return this.liftPointsCB;
+  }
+
+  public List<Vector2> getLiftPointsCBForXML() {
+    return this.liftPointsCB;
   }
 
   public Vector2 getOrientation() {
@@ -308,23 +314,18 @@ public class Bit3D implements Serializable, Cloneable {
 
   public void prepareBitToExport() {
 //        Bit3D bit3D = this;
-       this.computeTwoPointNearTwoPointMostDistantOnBit();
+    this.computeTwoPointNearTwoPointMostDistantOnBit();
     calcAngles();
     if (reverseInCut) {
-     this.inverse();
+      this.inverse();
     }
 
   }
 
   private void inverse() {
     inverseCutPath();
-  /*  Vector<Path2D> paths=new Vector<>(getCutPathsCB());
-    rawCutPaths.clear();
-    for(Path2D cutpath:paths){
-    rawCutPaths.add(inverseAxeXInCutPaths(cutpath));
-   }*/
-    inverseLiftPoint();
     inverseDistantPoints();
+    inverseLiftPoint();
   }
 
   /**
@@ -363,8 +364,7 @@ public class Bit3D implements Serializable, Cloneable {
     Vector<Vector2> liftPoints = new Vector<>(this.liftPointsCS);
     this.liftPointsCS.clear();
     for (int i = rawLiftPoints.size() - 1; i >= 0; i--) {
-      this.liftPointsCB.add(rawLiftPoints.get(i)
-          .getTransformed(matrixReverseBit));
+      this.liftPointsCB.add(rawLiftPoints.get(i).getTransformed(matrixReverseBit));
       this.liftPointsCS.add(liftPoints.get(i));
     }
   }
@@ -388,7 +388,6 @@ public class Bit3D implements Serializable, Cloneable {
 //            System.out.println(list.get(0).toString()+"------"+list.get(1).toString());
       this.listTwoDistantPoints.add(new Vector<>(list));
 
-
     }
   }
 
@@ -407,12 +406,14 @@ public class Bit3D implements Serializable, Cloneable {
   public boolean isHoldedInCUt() {
     Area bitArea = this.getRawArea();
     Vector<Rectangle2D> twoSide = Bit2D.getTwoSideOfBit(CraftConfig.incertitude);
-    return reverseInCut ? bitArea.contains(twoSide.firstElement())
-        : bitArea.contains(twoSide.lastElement());
+    return reverseInCut ? bitArea.contains(twoSide.lastElement())
+       : bitArea.contains(twoSide.firstElement());
   }
 
   public boolean checkIfLastCutPath(@NotNull Path2D path2D) {
-    return rawCutPaths.lastElement() == path2D;
+    // Reversing the list so that the cut paths comes from the rightmost subbit
+    // to the leftmost (the last cutpath should be the one closest to the gripper)
+    return getCutPathsCB().reversed().getLast() == path2D;
   }
 
   /**
@@ -430,7 +431,8 @@ public class Bit3D implements Serializable, Cloneable {
 
 
   /**
-   *
+   * Minimum is at index 0
+   * Maximum is at index 1
    */
   public ArrayList<Double> getMinAndMaxXDistantPoint() {
     Vector<Vector2> allDistancePoints = this.getTwoDistantPointsCS();

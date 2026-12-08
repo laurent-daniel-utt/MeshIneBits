@@ -1,6 +1,9 @@
 package meshIneBits;
 
 import meshIneBits.config.CraftConfig;
+import meshIneBits.gui.view2d.MeshController;
+import meshIneBits.gui.view2d.MeshWindow;
+import meshIneBits.util.CutPathCalc;
 import meshIneBits.util.LiftPointCalc;
 import meshIneBits.util.TwoDistantPointsCalc;
 import meshIneBits.util.Vector2;
@@ -8,13 +11,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Area;
-import java.awt.geom.Path2D;
+import java.awt.geom.*;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Vector;
@@ -237,16 +239,87 @@ public class SubBit2D implements Serializable {
   }
 
     public boolean isValid() {
-        return liftPointCB != null;
+        if(!this.areaCB.isEmpty()) {
+            //Test if the subbit is completely encased in the bit
+            if(CutPathCalc.inaccessibleCutpath(areaCB)) {
+                return false;
+            }
+            if (this.calculateSurfaceArea() < CraftConfig.minimumSubbitSurfaceArea) {
+                return false;
+            }
+        }
+        return (liftPointCB != null);
     }
+
     public boolean isInValid() {
+        if(!this.areaCB.isEmpty()) {
+            //Test if the subbit is completely encased in the bit
+            if(CutPathCalc.inaccessibleCutpath(areaCB)) {
+                return true;
+            }
+            if (this.calculateSurfaceArea() < CraftConfig.minimumSubbitSurfaceArea) {
+                return true;
+            }
+        }
+
         return liftPointCB == null;
     }
     public boolean isregular(){
-        if(getLiftPointCS()!=null) {return true;}
-        else {return false;}
+        if(!this.areaCB.isEmpty()) {
+            //Test if the subbit is completely encased in the bit
+            if(CutPathCalc.inaccessibleCutpath(areaCB)) {
+                return false;
+            }
+            if (this.calculateSurfaceArea() < CraftConfig.minimumSubbitSurfaceArea) {
+                return false;
+            }
+        }
+        return (getLiftPointCS()!=null);
     }
 
+    /**
+     * Computes a rough estimate of the subbit's area in mm² using the shoelace formula.
+     * @return
+     */
+    public double calculateSurfaceArea(){
+
+        PathIterator pi = this.areaCB.getPathIterator(null);
+
+        //CutPathCalc.printCutArea(this.areaCB);
+
+        double[] coordsI = new double[2];
+        double[] coordsIplusOne = new double[2];
+        double[] initialCoords = new double[2];
+
+        pi.currentSegment(coordsI);
+        initialCoords = coordsI.clone();
+        pi.next();
+        pi.currentSegment(coordsIplusOne);
+        pi.next();
+
+        double sum = 0;
+        //System.out.println("Segment : [" + coordsI[0] + ";" + coordsI[1] + "] to [" + coordsIplusOne[0] + ";" + coordsIplusOne[1] + "]");
+        sum = sum + coordsI[0]*coordsIplusOne[1] - coordsIplusOne[0]*coordsI[1];
+
+        while(!pi.isDone()) {
+
+            coordsI = coordsIplusOne.clone();
+            pi.currentSegment(coordsIplusOne);
+            pi.next();
+
+            if (coordsI[0] == coordsIplusOne[0] && coordsI[1] == coordsIplusOne[1]) {
+                coordsIplusOne = initialCoords;
+            }
+            sum = sum + coordsI[0]*coordsIplusOne[1] - coordsI[1]*coordsIplusOne[0];
+            //System.out.println("Segment : [" + coordsI[0] + ";" + coordsI[1] + "] to [" + coordsIplusOne[0] + ";" + coordsIplusOne[1] + "]");
+
+        }
+
+        sum = Math.abs(sum);
+
+        //System.out.println("Surface area of the subbit = " + sum/2);
+        return sum/2;
+    }
 
     private void writeObject(ObjectOutputStream oos) throws IOException {
         oos.writeObject(parentBit);

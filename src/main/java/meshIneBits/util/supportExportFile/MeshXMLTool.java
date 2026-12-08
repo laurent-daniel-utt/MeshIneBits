@@ -62,8 +62,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
   private Bit3D currentBit;
 
   //Parameter
-  public int remainingBits = CraftConfig.nbBits;
-  public final double effectiveWidth = CraftConfig.workingWidth - CraftConfig.margin;
+  public int remainingBits = CraftConfig.nbBitsBatch;
   public int subBitId = 1;
   public int slotPosition = 1;
   public double workingPlacePosition = 0;
@@ -96,9 +95,9 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     int nbSubBit = getCountSubBitElement(listAllBit3D);
     //Get the bit of the batch and put them on the ArrayList below.
     ArrayList<Bit3D> listBitByBatch = new ArrayList<Bit3D>();
-    for (int j = 0; j < CraftConfig.nbBitesBatch; j++) {
-      if (batchNumber * CraftConfig.nbBitesBatch + j < listAllBit3D.size()) {
-        listBitByBatch.add(listAllBit3D.get(batchNumber * CraftConfig.nbBitesBatch + j));
+    for (int j = 0; j < CraftConfig.nbBitsBatch; j++) {
+      if (batchNumber * CraftConfig.nbBitsBatch + j < listAllBit3D.size()) {
+        listBitByBatch.add(listAllBit3D.get(batchNumber * CraftConfig.nbBitsBatch + j));
       }
     }
 
@@ -215,9 +214,9 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
 
     for (Bit3D bit3D : listBitLayer) {
       // translating the bits - they are generated at the origin of the world coordinate system;
-      for (int j = 0; j < bit3D.getLiftPointsCB()
+      for (int j = 0; j < bit3D.getLiftPointsCBForXML()
           .size(); j++) {
-        if (bit3D.getLiftPointsCB()
+        if (bit3D.getLiftPointsCBForXML()
             .get(j) != null) {
           double oldX = bit3D.getLiftPointsCS()
               .get(j).x;
@@ -242,7 +241,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     Element moveWorkingSpace = createElement(MeshTagXML.MOVE_WORKING_SPACE);
     if (remainingBits == 0) {
       moveWorkingSpace.appendChild(createElement(MeshTagXML.RETURN));
-      remainingBits = CraftConfig.nbBits;
+      remainingBits = CraftConfig.nbBitsBatch;
     }
     for (int i = 0; i < bit.getLiftPointsCS()
         .size(); i++) {
@@ -255,12 +254,13 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
           safetySpace = Math.abs(CraftConfig.lengthFull * bitOrientation.x / 2);
         }
         double xMinInMachineRef = bit.getMinAndMaxXDistantPoint()
-            .get(0) + CraftConfig.printerX / 2
-            + CraftConfig.xPrintingSpace;
+            .get(0) + CraftConfig.printingAreaX / 2
+            + CraftConfig.printingAreaXStrokeOrigin;
         double xMaxInMachineRef = bit.getMinAndMaxXDistantPoint()
-            .get(1) + CraftConfig.printerX / 2
-            + CraftConfig.xPrintingSpace;
+            .get(1) + CraftConfig.printingAreaX / 2
+            + CraftConfig.printingAreaXStrokeOrigin;
 
+        //If the bit is the first bit of the part set the working area position
         if (id == 0) {
           ;
           workingPlacePosition = xMinInMachineRef - safetySpace;
@@ -269,6 +269,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
           goTo.appendChild(x);
           moveWorkingSpace.appendChild(goTo);
         } else {
+          //if the bit's distant points go over the current working area set the working area position
           if (xMinInMachineRef - safetySpace <= workingPlacePosition
               || xMaxInMachineRef + safetySpace >= (workingPlacePosition
               + CraftConfig.workingWidth)) {
@@ -296,20 +297,40 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
         Integer.toString(mMesh.getScheduler()
             .getBitIndex(bit3D)));
     elementBit.appendChild(bitId);
+
+    // gets every regular subbits from the bit and recompute the list of cut paths
+    // and the list of area (surfaces) considering those valid subbits only.
+    // This exclude the irregular subbits from bits where both regular and irregular
+    // subbits are found.
+    rebuildBit3d(bit3D);
+
+    // Computes the two distant points on the previously recomputed subbits' areas
+    // Computes the ref-line rot (angle between the ref-line and the horizontal axis
+    // If the bit's reserved space for the gripper is traversed by a cut path and
+    // grabbing the bit by the other end would solve the problem, rotates 180 degres the
+    // bit's cut paths and markings.
+    prepareBitToExport(bit3D);
+
+
+    //sub bit of bit
+    writeSubBitElementToBit(elementBit, bit3D);
+
     //Cut bit element
     Element cut = bit3D.getCutPathsCB()
-        .size() == 0 ? createElement(MeshTagXML.NO_CUT_BIT)
-        : createElement(MeshTagXML.CUT_BIT);
-    rebuildBit3d(bit3D);
-    prepareBitToExport(bit3D);
-    for (Path2D cutPath : bit3D.getCutPathsCB()) {
+            .size() == 0 ? createElement(MeshTagXML.NO_CUT_BIT)
+            : createElement(MeshTagXML.CUT_BIT);
+
+    // in the cutPathsCB attribute, the subbits are sorted from left (gripper's side) to right
+    // we want the cutpaths to go from the rightmost subbit to the leftmost
+    // otherwise all the subbits will fall with the first one
+    List<Path2D> orderedCutPaths = bit3D.getCutPathsCB().reversed();
+
+    for (Path2D cutPath : orderedCutPaths) {
       Element cutPathElement = writeCutPathElement(cutPath);
       cut.appendChild(cutPathElement);
     }
     elementBit.appendChild(cut);
 
-    //sub bit of bit
-    writeSubBitElementToBit(elementBit, bit3D);
     return elementBit;
   }
 
@@ -319,12 +340,15 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     NewBit2D newbit=(NewBit2D)bit.getBaseBit();
     Vector<SubBit2D> subs=newbit.getValidSubBits();
     Vector<Area> areas=new Vector<>();
-    for (SubBit2D sub:subs){
 
-   areas.add(sub.getAreaCB());
+    for (SubBit2D sub:subs){
+      areas.add(sub.getAreaCB());
     }
+
     bit.getBaseBit().setAreas(areas);
     bit.setRawCutPaths(CutPathCalc.instance.calcCutPathFrom(bit.getBaseBit()));
+
+    bit.computeLiftPoints();
   }
 
   /**
@@ -339,7 +363,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     }
 //        Vector<Vector2> listTwoPoints = bit3D.getListTwoDistantPoints();
     Vector<Vector<Vector2>> listTwoPoints = bit3D.getListTwoDistantPoints();
-    for (int i = 0; i < bit3D.getLiftPointsCB()
+    for (int i = 0; i < bit3D.getLiftPointsCBForXML()
         .size(); i++) {
       //Subit element i
       Element subBit = createElement(MeshTagXML.SUB_BIT);
@@ -355,7 +379,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
       subBit.appendChild(plate);
 
       //subBit's slot
-      if (slotPosition > CraftConfig.nbBitesByPlat) {
+      if (slotPosition > CraftConfig.nbBitsByPlat) {
         slotPosition = 1;
       }
       Element slot = createElement(MeshTagXML.SLOT, Integer.toString(slotPosition));
@@ -366,10 +390,10 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
       Element liftPoint = createElement(MeshTagXML.POSITION_BIT_COORDINATE);
       //LiftPoint's position in Bit coordinate system
       Element xInBit = createElement(MeshTagXML.COORDINATE_X,
-          Double.toString(bit3D.getLiftPointsCS()
+          Double.toString(bit3D.getLiftPointsCBForXML()
               .get(i).x));
       Element yInBit = createElement(MeshTagXML.COORDINATE_Y,
-          Double.toString(bit3D.getLiftPointsCS()
+          Double.toString(bit3D.getLiftPointsCBForXML()
               .get(i).y));
       liftPoint.appendChild(xInBit);
       liftPoint.appendChild(yInBit);
@@ -387,9 +411,9 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
           .get(i).x;
       double yInPrinterRef = bit3D.getLiftPointsCS()
           .get(i).y;
-      double xInSubXRef = xInPrinterRef + CraftConfig.printerX / 2 + CraftConfig.xPrintingSpace
+      double xInSubXRef = xInPrinterRef + CraftConfig.printingAreaX / 2 + CraftConfig.printingAreaXStrokeOrigin
           - workingPlacePosition;
-      double yInMachineRef = yInPrinterRef + CraftConfig.printerY / 2 + CraftConfig.yEmptySpace;
+      double yInMachineRef = yInPrinterRef + CraftConfig.printingAreaY / 2 + CraftConfig.printingAreaYStrokeOrigin;
 
       Element xInMesh = createElement(MeshTagXML.COORDINATE_X, Double.toString(xInSubXRef));
       Element yInMesh = createElement(MeshTagXML.COORDINATE_Y, Double.toString(yInMachineRef));
@@ -428,7 +452,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
   private int getCountSubBitElement(List<Bit3D> allBits) {
     int count = 0;
     for (Bit3D bit : allBits) {
-      count += bit.getLiftPointsCB()
+      count += bit.getLiftPointsCBForXML()
           .size();
     }
     return count;
@@ -438,19 +462,69 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     Element cutPathsElement = createElement(MeshTagXML.CUT_PATHS);
     int countMoveTo = 0;
     Element currentFallType = null;
+    Vector<Element> currentMoveToCutToTags = new Vector<Element>();
+
+    // for the case where there are several cuts in the subbit, gets the lowest x coordinate of the list
+    // to be able to find the cut closest to the gripper and put it as the last cut of the cutpath
+    double minX = 1000;
     for (PathIterator pi = cutPath.getPathIterator(null); !pi.isDone(); pi.next()) {
       double[] coords = new double[2];
       int type = pi.currentSegment(coords);
+      if(coords[0]<minX){
+        minX = coords[0];
+      }
+    }
+
+    // Flag used to detect if a cut is the leftmost cut to be done as the last one
+    boolean isLastCut = false;
+    // Flag used to detect if a cut volume can't fall
+    boolean  cutCantFall = false;
+
+    Vector<Element> lastMoveToCutToTags = new Vector<Element>();
+    for (PathIterator pi = cutPath.getPathIterator(null); !pi.isDone(); pi.next()) {
+      double[] coords = new double[2];
+      int type = pi.currentSegment(coords);
+
+      if(coords[0] < -((CraftConfig.lengthFull/2) - CraftConfig.sectionHoldingToCut)){
+        Logger.error("Cut going through the gripper at at bit : " + mMesh.getScheduler()
+                .getBitIndex(currentBit) + " - x = " + coords[0]);
+        throw new RuntimeException("Dangerous cut though the gripper");
+      }
+
       Element parentTag;
       Element x = createElement(MeshTagXML.COORDINATE_X, Double.toString(coords[0]));
       Element y = createElement(MeshTagXML.COORDINATE_Y, Double.toString(coords[1]));
+
+      if(coords[0] == minX){
+        isLastCut = true;
+      }
+
       switch (type) {
         case PathIterator.SEG_MOVETO:
+
           if (countMoveTo > 0) {
-            appendTextNode(currentFallType, MeshTagXML.CHUTE_TYPE);
+            if(!isLastCut) {
+
+              if(canCutFall(currentMoveToCutToTags)) {
+                currentFallType = createElement(MeshTagXML.NO_CUP);
+              }else{
+                currentFallType = createElement(MeshTagXML.TRASH_TO_SHAKE_OFF);
+              }
+
+              for (Element elmt : currentMoveToCutToTags) {
+                currentFallType.appendChild(elmt);
+              }
+
+              currentFallType.appendChild(writePullOutFromCutElement(currentMoveToCutToTags));
+
+              currentMoveToCutToTags.clear();
+              cutPathsElement.appendChild(currentFallType);
+            }else{
+              isLastCut = false;
+              lastMoveToCutToTags.addAll(currentMoveToCutToTags);
+              currentMoveToCutToTags.clear();
+            }
           }
-          currentFallType = createElement(MeshTagXML.FALL_TYPE);
-          cutPathsElement.appendChild(currentFallType);
           countMoveTo++;
           parentTag = createElement(MeshTagXML.MOVE_TO_POSITION);
           break;
@@ -463,16 +537,136 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
       }
       parentTag.appendChild(x);
       parentTag.appendChild(y);
-      cutPathsElement.appendChild(parentTag);
+      currentMoveToCutToTags.add(parentTag);
     }
+
+    //if there were several cuts
+    if(!lastMoveToCutToTags.isEmpty()){
+
+      if(canCutFall(currentMoveToCutToTags)) {
+        currentFallType = createElement(MeshTagXML.NO_CUP);
+      }else{
+        currentFallType = createElement(MeshTagXML.TRASH_TO_SHAKE_OFF);
+      }
+
+      for (Element elmt : currentMoveToCutToTags) {
+        currentFallType.appendChild(elmt);
+      }
+
+      currentFallType.appendChild(writePullOutFromCutElement(currentMoveToCutToTags));
+
+      currentMoveToCutToTags.clear();
+      cutPathsElement.appendChild(currentFallType);
+
+      //set the current cut to the last cut
+      currentMoveToCutToTags.addAll(lastMoveToCutToTags);
+    }
+
+    //if we are cutting the last subbit of the bit and this subbit is in the gripper
     if (currentBit.checkIfLastCutPath(cutPath) && currentBit.isHoldedInCUt()) {
-      appendTextNode(currentFallType, MeshTagXML.CHUTE_TYPE);
-      cutPathsElement.appendChild(createElement(MeshTagXML.FALL_TYPE, MeshTagXML.SUB_BIT));
-      cutPathsElement.appendChild(createElement(MeshTagXML.DROP));
+      // we are at the last cut of this bit and the current subbit is in the gripper
+
+      //adds the last cut movements to a NO_CUP tag that will itself be added to the current cutpath tag
+
+      if(canCutFall(currentMoveToCutToTags)) {
+        currentFallType = createElement(MeshTagXML.NO_CUP);
+      }else{
+        currentFallType = createElement(MeshTagXML.TRASH_TO_SHAKE_OFF);
+      }
+
+      for (Element elmt : currentMoveToCutToTags) {
+        currentFallType.appendChild(elmt);
+      }
+
+      currentFallType.appendChild(writePullOutFromCutElement(currentMoveToCutToTags));
+
+      currentMoveToCutToTags.clear();
+      cutPathsElement.appendChild(currentFallType);
+
+      // then creates a IN_CUP tag with a drop inside to get the subbit from the gripper
+      currentFallType = createElement(MeshTagXML.IN_CUP);
+      currentFallType.appendChild(createElement(MeshTagXML.DROP));
+      cutPathsElement.appendChild(currentFallType);
     } else {
-      appendTextNode(currentFallType, MeshTagXML.SUB_BIT);
+      // we are at the last cut of the current subbit, if the subbit is not in the gripper
+      // then the last thing to fall for this subbit's cuts will be the subbit itself
+
+      //adds the last cut movements to an IN_CUP tag that will itself be added to the current cutpath tag
+      if(canCutFall(currentMoveToCutToTags)) {
+        currentFallType = createElement(MeshTagXML.IN_CUP);
+      }else{
+        currentFallType = createElement(MeshTagXML.SUBBIT_AT_EXCHANGE);
+      }
+
+      for (Element elmt : currentMoveToCutToTags) {
+        currentFallType.appendChild(elmt);
+      }
+
+      currentFallType.appendChild(writePullOutFromCutElement(currentMoveToCutToTags));
+
+      if(!canCutFall(currentMoveToCutToTags)){
+        // to use the Bit3D list of lift points, we use the subbit's index from the bit's list of cutpaths
+        // and the implicit that the subbit's cutpaths, lift points and distant points are found at the same index
+        int subbitIndex = currentBit.getCutPathsCB().indexOf(cutPath);
+
+        currentFallType.appendChild(createElement(MeshTagXML.GET_SUBBIT_AT_X, Double.toString(currentBit.getLiftPointsCBForXML().get(subbitIndex).x)));
+        currentFallType.appendChild(createElement(MeshTagXML.GET_SUBBIT_AT_Y, Double.toString(currentBit.getLiftPointsCBForXML().get(subbitIndex).y)));
+
+      }
+
+
+      currentMoveToCutToTags.clear();
+      cutPathsElement.appendChild(currentFallType);
+
+
+      // if we are at the last cut then the gripper holds trash to drop
+      if(currentBit.checkIfLastCutPath(cutPath)){
+        currentFallType = createElement(MeshTagXML.NO_CUP);
+        currentFallType.appendChild(createElement(MeshTagXML.DROP));
+        cutPathsElement.appendChild(currentFallType);
+      }
     }
     return cutPathsElement;
+  }
+
+  /**
+   * Check if the last point of the cut is at the top, bottom or tip of the bit and create the pull-out from cut tag accordingly
+   *
+   * @param currentMoveToCutToTags
+   * @return
+   */
+  private Element writePullOutFromCutElement(Vector<Element> currentMoveToCutToTags){
+    //Will detect if the last cut ends at the top, bottom or tip of the bit and exit the cut accordingly
+    double lastX = Double.parseDouble(currentMoveToCutToTags.getLast().getFirstChild().getFirstChild().getNodeValue());
+    double lastY = Double.parseDouble(currentMoveToCutToTags.getLast().getLastChild().getFirstChild().getNodeValue());
+    if(lastX >= ((CraftConfig.lengthFull/2)-.5)) return createElement(MeshTagXML.PULL_OUT_FROM_CUT_TIP);
+    else if (lastY >= ((CraftConfig.bitWidth/2)-.5)) return createElement(MeshTagXML.PULL_OUT_FROM_CUT_BOTTOM);
+    else if (lastY <= -((CraftConfig.bitWidth/2)-.5)) return createElement(MeshTagXML.PULL_OUT_FROM_CUT_TOP);
+    else {
+      Logger.error("Pull out from cut error at bit : " + mMesh.getScheduler()
+              .getBitIndex(currentBit));
+
+      throw new RuntimeException("Pull out from cut error");
+      //return createElement("ERROR"); //To use to examine resulted XML files only
+    }
+  }
+
+  private Boolean canCutFall(Vector<Element> currentMoveToCutToTags){
+
+    double firstX = Double.parseDouble(currentMoveToCutToTags.getFirst().getFirstChild().getFirstChild().getNodeValue());
+    double firstY = Double.parseDouble(currentMoveToCutToTags.getFirst().getLastChild().getFirstChild().getNodeValue());
+    double lastX = Double.parseDouble(currentMoveToCutToTags.getLast().getFirstChild().getFirstChild().getNodeValue());
+    double lastY = Double.parseDouble(currentMoveToCutToTags.getLast().getLastChild().getFirstChild().getNodeValue());
+
+    // if the first and last cut are at the top of the bit
+    if(firstY <= -((CraftConfig.bitWidth/2)-.5) && lastY <= -((CraftConfig.bitWidth/2)-.5)){
+      return false;
+    }
+    if(firstY <= -((CraftConfig.bitWidth/2)-.5) && lastX >= ((CraftConfig.lengthFull/2)-.5) ||
+            firstX >= ((CraftConfig.lengthFull/2)-.5) && lastY <= -((CraftConfig.bitWidth/2)-.5)){
+      return false;
+    }
+    return true;
   }
 
   private void prepareBitToExport(Bit3D bit3D) {

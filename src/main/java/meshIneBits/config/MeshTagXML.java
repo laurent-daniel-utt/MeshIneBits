@@ -85,5 +85,16 @@ public class MeshTagXML {
   public static final String CHUTE_TYPE = "chute";
   public static final String DROP = "drop";
 
+  public static final String IN_CUP = "in-cup";
+  public static final String NO_CUP = "no-cup";
+  public static final String PULL_OUT_FROM_CUT_TOP = "pull-out-from-cut-top";
+  public static final String PULL_OUT_FROM_CUT_BOTTOM = "pull-out-from-cut-bottom";
+  public static final String PULL_OUT_FROM_CUT_TIP = "pull-out-from-cut-tip";
+
+  public static final String TRASH_TO_SHAKE_OFF = "trash-to-shake-off";
+  public static final String SUBBIT_AT_EXCHANGE = "subbit-at-exchange";
+
+  public static final String GET_SUBBIT_AT_X = "get-subbit-at-x";
+  public static final String GET_SUBBIT_AT_Y = "get-subbit-at-y";
 
 }
