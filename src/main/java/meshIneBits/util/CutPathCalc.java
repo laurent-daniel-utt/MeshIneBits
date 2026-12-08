@@ -262,7 +262,7 @@ public class CutPathCalc {
   }
 
   /**
-   * Used to check if subbit is valid.
+   * Used to check if subbit is valid by checking if the subbit has no cut on the bit's edge.
    * Uses the subbit's area because the subbit's area sometimes doesn't match it's cutpath.
    * This mismatch is due to the list of area not being ordered correctly with encased areas.
    *

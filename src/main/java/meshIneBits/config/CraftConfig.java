@@ -106,12 +106,12 @@ public class CraftConfig {
       description = "Width of the bits",
       minValue = 1.0,
       maxValue = 1000.0,
-      defaultValue = 24.0
+      defaultValue = 23.0
   )
   @BitSetting(
       order = 1
   )
-  public static double bitWidth = 24.0;
+  public static double bitWidth = 23.0;
 
   @DoubleSetting(
       title = "Bit full length  (mm)",
@@ -213,6 +213,18 @@ public class CraftConfig {
   public static int distantPointCircleDiameter = 2;
   public static double distantPointRectangleWidth = 2;
   public static double distantPointRectangleHeight = 3;
+
+  @DoubleSetting(
+          title = "Minimum subbit surface area",
+          description = "Minimum allowed surface area for a subbit to avoid subbit being yanked by the wire",
+          minValue = 80.0,
+          maxValue = 3840.0,
+          defaultValue = 240.0
+  )
+  @AssemblerSetting(
+          order = 0
+  )
+  public static double minimumSubbitSurfaceArea = 240.0;
 
   // Other parameters
   /**
