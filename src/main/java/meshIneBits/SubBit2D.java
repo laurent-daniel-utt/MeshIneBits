@@ -321,6 +321,52 @@ public class SubBit2D implements Serializable {
         return sum/2;
     }
 
+    /**
+     * Computes a rough estimate of the subbit's area in mm² using the shoelace formula.
+     * Used to check validity of a Bit3D using the Bit3D's areas.
+     *
+     * @return
+     */
+    public static double calculateSurfaceArea(Area area){
+
+        PathIterator pi = area.getPathIterator(null);
+
+        //CutPathCalc.printCutArea(this.areaCB);
+
+        double[] coordsI = new double[2];
+        double[] coordsIplusOne = new double[2];
+        double[] initialCoords = new double[2];
+
+        pi.currentSegment(coordsI);
+        initialCoords = coordsI.clone();
+        pi.next();
+        pi.currentSegment(coordsIplusOne);
+        pi.next();
+
+        double sum = 0;
+        //System.out.println("Segment : [" + coordsI[0] + ";" + coordsI[1] + "] to [" + coordsIplusOne[0] + ";" + coordsIplusOne[1] + "]");
+        sum = sum + coordsI[0]*coordsIplusOne[1] - coordsIplusOne[0]*coordsI[1];
+
+        while(!pi.isDone()) {
+
+            coordsI = coordsIplusOne.clone();
+            pi.currentSegment(coordsIplusOne);
+            pi.next();
+
+            if (coordsI[0] == coordsIplusOne[0] && coordsI[1] == coordsIplusOne[1]) {
+                coordsIplusOne = initialCoords;
+            }
+            sum = sum + coordsI[0]*coordsIplusOne[1] - coordsI[1]*coordsIplusOne[0];
+            //System.out.println("Segment : [" + coordsI[0] + ";" + coordsI[1] + "] to [" + coordsIplusOne[0] + ";" + coordsIplusOne[1] + "]");
+
+        }
+
+        sum = Math.abs(sum);
+
+        //System.out.println("Surface area of the subbit = " + sum/2);
+        return sum/2;
+    }
+
     private void writeObject(ObjectOutputStream oos) throws IOException {
         oos.writeObject(parentBit);
         oos.writeObject(originPositionCS);
