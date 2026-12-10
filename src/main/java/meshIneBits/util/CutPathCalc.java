@@ -88,15 +88,26 @@ public class CutPathCalc {
       Vector<Path2D> cutPaths2D = new Vector<>();
       for (int i = 0; i < polygon.size(); i++) {
         Segment2D currentEdge = polygon.get(i);
+        // First move to and when a segment starts away from the end of the previous one
         if (i == 0 || !(currentEdge.start.asGoodAsEqual(polygon.get(i - 1).end))) {
+          // Segment start because we want to take the first point of the segment list (first point of the first segment)
           cutPath2D.moveTo(currentEdge.start.x, currentEdge.start.y);
+          System.out.println("Move to : x : " + currentEdge.start.x + "; y : " + currentEdge.start.y);
         }
+        // Then we use the segments' ends to get every remaining points of the list
         cutPath2D.lineTo(currentEdge.end.x, currentEdge.end.y);
+        System.out.println("Cut to : x : " + currentEdge.end.x + "; y : " + currentEdge.end.y);
+        // If the current treated point is on the bit's edge but not at the end of the cut path
         if ((currentEdge.end.isOnSegment(sideBottom) || currentEdge.end.isOnSegment(sideTop))
             && currentEdge != polygon.getLast()) {
+          System.out.println("Move to : x : " + currentEdge.end.x + "; y : " + currentEdge.end.y);
+          // We use the current segment's end again to create a move to, this will be useful later
+          // Because we use the move-to types to detect when a singular cut starts and what to do with the
+          // severed piece from the bit (the subbit or trash)
           cutPath2D.moveTo(currentEdge.end.x, currentEdge.end.y);
         }
       }
+      printCutPath(cutPath2D);
       // Finish the last cut path
       cutPath2D = organizeOrderCutInPath2D(cutPath2D);
       cutPaths2D.add(cutPath2D);

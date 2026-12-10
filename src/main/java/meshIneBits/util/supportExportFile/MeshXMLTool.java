@@ -462,6 +462,8 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     Element cutPathsElement = createElement(MeshTagXML.CUT_PATHS);
     int countMoveTo = 0;
     Element currentFallType = null;
+
+    //Will contain the current cut in the form of a list of one move to and several cut to
     Vector<Element> currentMoveToCutToTags = new Vector<Element>();
 
     // for the case where there are several cuts in the subbit, gets the lowest x coordinate of the list
@@ -501,7 +503,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
 
       switch (type) {
         case PathIterator.SEG_MOVETO:
-
+          //Adds the current cut to the cut path and start a new cut
           if (countMoveTo > 0) {
             if(!isLastCut) {
 
@@ -541,6 +543,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
     }
 
     //if there were several cuts
+    //Adds the current cut to the cut path
     if(!lastMoveToCutToTags.isEmpty()){
 
       if(canCutFall(currentMoveToCutToTags)) {
