@@ -39,6 +39,7 @@ package meshIneBits.util;
 import java.awt.geom.*;
 import java.util.ConcurrentModificationException;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Vector;
 import meshIneBits.Bit2D;
 import meshIneBits.config.CraftConfig;
@@ -99,7 +100,7 @@ public class CutPathCalc {
           cutPath2D.moveTo(currentEdge.start.x, currentEdge.start.y);
         }
         cutPath2D.lineTo(currentEdge.end.x, currentEdge.end.y);
-        if ((currentEdge.end.isOnSegment(sideBottom) || currentEdge.end.isOnSegment(sideTop))
+        if ((currentEdge.end.isOnSegment(sideBottom) || currentEdge.end.isOnSegment(sideTop) || currentEdge.end.isOnSegment(sideRight))
             && currentEdge != polygon.getLast()) {
           cutPath2D.moveTo(currentEdge.end.x, currentEdge.end.y);
         }
@@ -173,6 +174,36 @@ public class CutPathCalc {
     sortCutPath(listCutPaths);
     currentPath = new Path2D.Double();
 
+    // Will sort each cut so that the exiting point of the cut is the closest from the gripper
+    // compared to the entering point.
+    // This will ensure that each piece to fall will fall into the slope
+    Vector<Vector2> tempPath = new Vector<Vector2>();
+    for (int i = 0; i< listCutPaths.size(); i++) {
+      tempPath.clear();
+      PathIterator pathIterator = listCutPaths.get(i).getPathIterator(null);
+      for (PathIterator pi = pathIterator; !pi.isDone(); pi.next()) {
+        double[] coord = new double[2];
+        int type = pi.currentSegment(coord);
+        tempPath.add(new Vector2(coord[0], coord[1]));
+      }
+      List<Vector2> orderedTempPath = new Vector<>();
+      if(tempPath.getFirst().x < tempPath.getLast().x){
+        orderedTempPath = tempPath.reversed();
+      }else{
+        orderedTempPath = tempPath.stream().toList();
+      }
+      listCutPaths.get(i).reset();
+
+      for(Vector2 point : orderedTempPath){
+        if(orderedTempPath.indexOf(point) == 0){
+          listCutPaths.get(i).moveTo(point.x, point.y);
+        }else{
+          listCutPaths.get(i).lineTo(point.x, point.y);
+        }
+      }
+    }
+
+    currentPath = new Path2D.Double();
 
     for (int i = 0; i < listCutPaths.size(); i++) {
       if (i == 0) {
