@@ -299,28 +299,6 @@ public class CutPathCalc {
       }
   }
 
-  /**
-   * Used to check if subbit is valid by checking if the subbit has no cut on the bit's edge.
-   * Uses the subbit's area because the subbit's area sometimes doesn't match it's cutpath.
-   * This mismatch is due to the list of area not being ordered correctly with encased areas.
-   *
-   * @param area
-   * @return
-   */
-  public static boolean inaccessibleCutpath(Area area){
-    for (PathIterator pi = area.getPathIterator(null); !pi.isDone(); pi.next()) {
-      double[] coords = new double[2];
-      int type = pi.currentSegment(coords);
-      if (coords[0] >= (CraftConfig.lengthFull/2) - 0.05 ||
-              coords[0] <= (-CraftConfig.lengthFull/2) + 0.05 ||
-              coords[1] >= (CraftConfig.bitWidth/2) - 0.05 ||
-              coords[1] <= (-CraftConfig.bitWidth/2) + 0.05){
-        return false;
-      }
-    }
-    return true;
-  }
-
   public static void printCutArea(Area area){
     System.out.println("Area : ");
     for (PathIterator pi = area.getPathIterator(null); !pi.isDone(); pi.next()) {
