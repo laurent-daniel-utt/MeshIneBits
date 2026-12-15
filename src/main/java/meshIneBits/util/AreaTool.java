@@ -921,5 +921,71 @@ public class AreaTool {
         return pointResult;
     }
 
+  /**
+   * Used to check if subbit is valid by checking if the subbit has no cut on the bit's edge.
+   * Uses the subbit's area because the subbit's area sometimes doesn't match it's cutpath.
+   * This mismatch is due to the list of area not being ordered correctly with encased areas.
+   *
+   * @param area
+   * @return
+   */
+  public static boolean inaccessibleCutpath(Area area){
+    for (PathIterator pi = area.getPathIterator(null); !pi.isDone(); pi.next()) {
+      double[] coords = new double[2];
+      int type = pi.currentSegment(coords);
+      if (coords[0] >= (CraftConfig.lengthFull/2) - 0.05 ||
+              coords[0] <= (-CraftConfig.lengthFull/2) + 0.05 ||
+              coords[1] >= (CraftConfig.bitWidth/2) - 0.05 ||
+              coords[1] <= (-CraftConfig.bitWidth/2) + 0.05){
+        return false;
+      }
+    }
+    return true;
+  }
 
+  /**
+   * Computes a rough estimate of the subbit's area in mm² using the shoelace formula.
+   * Used to check validity of a Bit3D using the Bit3D's areas.
+   *
+   * @return
+   */
+  public static double calculateSurfaceArea(Area area){
+
+    PathIterator pi = area.getPathIterator(null);
+
+    //CutPathCalc.printCutArea(this.areaCB);
+
+    double[] coordsI = new double[2];
+    double[] coordsIplusOne = new double[2];
+    double[] initialCoords = new double[2];
+
+    pi.currentSegment(coordsI);
+    initialCoords = coordsI.clone();
+    pi.next();
+    pi.currentSegment(coordsIplusOne);
+    pi.next();
+
+    double sum = 0;
+    //System.out.println("Segment : [" + coordsI[0] + ";" + coordsI[1] + "] to [" + coordsIplusOne[0] + ";" + coordsIplusOne[1] + "]");
+    sum = sum + coordsI[0]*coordsIplusOne[1] - coordsIplusOne[0]*coordsI[1];
+
+    while(!pi.isDone()) {
+
+      coordsI = coordsIplusOne.clone();
+      pi.currentSegment(coordsIplusOne);
+      pi.next();
+
+      if (coordsI[0] == coordsIplusOne[0] && coordsI[1] == coordsIplusOne[1]) {
+        coordsIplusOne = initialCoords;
+      }
+      sum = sum + coordsI[0]*coordsIplusOne[1] - coordsI[1]*coordsIplusOne[0];
+      //System.out.println("Segment : [" + coordsI[0] + ";" + coordsI[1] + "] to [" + coordsIplusOne[0] + ";" + coordsIplusOne[1] + "]");
+
+    }
+
+    sum = Math.abs(sum);
+
+    //System.out.println("Surface area of the subbit = " + sum/2);
+    return sum/2;
+  }
 }
