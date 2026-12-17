@@ -409,7 +409,7 @@ public class MeshXMLTool extends XMLDocument<Mesh> implements InterfaceXmlTool {
       //Rotation of SubBit
       Element rotationLiftPoint = createElement(MeshTagXML.ROTATION_SUB_BIT,
           Double.toString(bit3D.getOrientation()
-              .getEquivalentAngle()));
+              .getEquivalentAngle2()));
       subBit.appendChild(rotationLiftPoint);
 
       //LiftPoint's position in Mesh coordinate system
